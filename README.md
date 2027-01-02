@@ -1,5 +1,7 @@
 # git-reap
 
+[简体中文](./README.zh-CN.md)
+
 **Safely reap local Git branches and worktrees after Squash, Rebase, or regular PR merges.**
 
 Built to solve the long-standing Git + GitHub workflow pain point ([`cli/cli#380`](https://github.com/cli/cli/issues/380)): `git branch --merged` cannot detect **Squash & Merge** or **Rebase & Merge** PRs, while naive `[gone]` cleaners can delete unpushed work.
