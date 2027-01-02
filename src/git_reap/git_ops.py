@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from typing import Iterable, Optional
 
-from .models import BranchEvidence, BranchRef
+from .models import BranchEvidence, BranchRef, PRInfo
 
 DEFAULT_PROTECTED_PATTERNS = ("main", "master", "develop", "dev", "release/*", "hotfix/*")
 
@@ -150,7 +150,7 @@ def collect_evidence(
     base_branch: str,
     branches: list[BranchRef],
     skip_names: set[str],
-    pr_map: dict[str, object],
+    pr_map: dict[str, PRInfo],
     cwd: Optional[str] = None,
 ) -> dict[str, BranchEvidence]:
     """Collect merge evidence for candidate branches using batched ancestry + parallel patch-id checks."""
@@ -158,13 +158,23 @@ def collect_evidence(
     evidence: dict[str, BranchEvidence] = {}
     need_patch: list[BranchRef] = []
 
+    def validated_pr(branch: BranchRef) -> PRInfo | None:
+        pr = pr_map.get(branch.name)
+        if pr is None or pr.head_sha != branch.sha or pr.base_ref != base_branch:
+            return None
+        if pr.state == "MERGED":
+            if not pr.merge_sha or run_git(["merge-base", "--is-ancestor", pr.merge_sha, base_branch], cwd=cwd, check=False).returncode != 0:
+                # Local base is stale or the merge was into unrelated history.
+                return None
+        return pr
+
     for b in branches:
         if b.name in skip_names:
             continue
         if b.name in merged_set:
             evidence[b.name] = BranchEvidence(
                 is_ancestor=True,
-                pr_info=pr_map.get(b.name),  # type: ignore[arg-type]
+                pr_info=validated_pr(b),
             )
         else:
             need_patch.append(b)
@@ -178,7 +188,7 @@ def collect_evidence(
                     is_ancestor=False,
                     is_squash_merged=is_sq,
                     is_rebase_merged=is_reb,
-                    pr_info=pr_map.get(b.name),  # type: ignore[arg-type]
+                    pr_info=validated_pr(b),
                 )
     return evidence
 
@@ -198,6 +208,10 @@ def execute_reap(
     errors: list[str] = []
 
     for branch, remove_wt in deletions:
+        current = run_git(["rev-parse", "--verify", f"refs/heads/{branch.name}"], cwd=cwd, check=False)
+        if current.returncode != 0 or current.stdout.strip() != branch.sha:
+            errors.append(f"Branch {branch.name} changed since planning; skipping deletion.")
+            continue
         if remove_wt and branch.worktree_path and not branch.is_head:
             wt_res = run_git(["worktree", "remove", branch.worktree_path], cwd=cwd, check=False)
             if wt_res.returncode != 0:

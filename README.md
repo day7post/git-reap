@@ -12,7 +12,7 @@ Built to solve the long-standing Git + GitHub workflow pain point ([`cli/cli#380
   1. **Ancestry (`merged-ancestry`)**: Single-pass `git branch --merged` check.
   2. **Offline Squash Patch-ID (`squash-merged`)**: Synthesizes a virtual squash commit (`git commit-tree`) from `merge-base..branch` and verifies exact patch equivalence via `git cherry` — **100% offline, no API needed**.
   3. **Offline Rebase Patch-ID (`rebase-merged`)**: Verifies all branch commits were cherry-picked/rebased onto the base branch via `git cherry`.
-  4. **Batched GitHub PR Check (`pr-merged`)**: Single `O(1)` GraphQL call via `gh api graphql` (skip with `--offline`).
+  4. **Batched GitHub PR Check (`pr-merged`)**: Single `O(1)` GraphQL call via `gh api graphql` (skip with `--offline`). A PR is merge evidence only when its exact head SHA and base branch match the local branch and its merge commit is already an ancestor of the local base. A reused branch name is not proof.
 - **Worktree-Aware**: Detects branches checked out in `git worktree`s; skips dirty worktrees by default and removes clean ones only when `--worktrees` is passed.
 - **Safety-First & Reversible**:
   - Dry-run by default (`--apply` to delete).

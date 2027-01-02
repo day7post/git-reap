@@ -125,3 +125,32 @@ def test_worktree_safety_clean_vs_dirty(git_repo: Path, tmp_path: Path) -> None:
     assert "feat/wt-dirty" in remaining
     assert not wt_clean.exists()
     assert wt_dirty.exists()
+
+
+def test_changed_branch_ref_is_not_deleted(git_repo: Path) -> None:
+    from git_reap.git_ops import list_branches, execute_reap
+    _git(git_repo, "branch", "feat/reused")
+    branch = next(b for b in list_branches(str(git_repo)) if b.name == "feat/reused")
+    _git(git_repo, "checkout", "feat/reused")
+    _git(git_repo, "commit", "--allow-empty", "-m", "new unreviewed work")
+    new_sha = _git(git_repo, "rev-parse", "HEAD")
+    _git(git_repo, "checkout", "main")
+    deleted, errors = execute_reap([(branch, False)], str(git_repo))
+    assert not deleted and "changed since planning" in errors[0]
+    assert _git(git_repo, "rev-parse", "feat/reused") == new_sha
+
+
+def test_merged_pr_requires_merge_commit_in_local_base(git_repo: Path) -> None:
+    from git_reap.git_ops import list_branches, collect_evidence
+    from git_reap.models import PRInfo
+    _git(git_repo, "checkout", "-b", "feat/pr")
+    _git(git_repo, "commit", "--allow-empty", "-m", "new work")
+    _git(git_repo, "checkout", "main")
+    branches = list_branches(str(git_repo))
+    branch = next(b for b in branches if b.name == "feat/pr")
+    pr = PRInfo(1, "MERGED", branch.name, head_sha=branch.sha, base_ref="main", merge_sha=branch.sha)
+    evidence = collect_evidence("main", branches, {"main"}, {branch.name: pr}, str(git_repo))
+    assert evidence[branch.name].pr_info is None
+    _git(git_repo, "merge", "--ff-only", "feat/pr")
+    evidence = collect_evidence("main", branches, {"main"}, {branch.name: pr}, str(git_repo))
+    assert evidence[branch.name].pr_info == pr

@@ -51,6 +51,8 @@ def build_reap_plan(
 
         ev = evidence_map.get(b.name, BranchEvidence())
         pr_url = ev.pr_info.url if ev.pr_info else None
+        # A reused branch name is not merge proof. The published PR must describe this exact tip and target.
+        pr_matches_tip = bool(ev.pr_info and ev.pr_info.head_sha == b.sha and ev.pr_info.base_ref == base_branch)
 
         # Determine merge proof
         reap_reason: ReapReason | None = None
@@ -60,9 +62,9 @@ def build_reap_plan(
             reap_reason = ReapReason.SQUASH_MERGED
         elif ev.is_rebase_merged:
             reap_reason = ReapReason.REBASE_MERGED
-        elif ev.pr_info and ev.pr_info.state == "MERGED":
+        elif pr_matches_tip and ev.pr_info and ev.pr_info.state == "MERGED" and ev.pr_info.merge_sha:
             reap_reason = ReapReason.PR_MERGED
-        elif include_closed and b.upstream_gone and ev.pr_info and ev.pr_info.state == "CLOSED":
+        elif include_closed and b.upstream_gone and pr_matches_tip and ev.pr_info and ev.pr_info.state == "CLOSED":
             reap_reason = ReapReason.PR_CLOSED_GONE
 
         if reap_reason is None:

@@ -40,7 +40,7 @@ def _gen_random_case(rng: random.Random) -> tuple[
             )
         )
         pr_state = rng.choice([None, "OPEN", "CLOSED", "MERGED"])
-        pr_info = PRInfo(number=idx + 1, state=pr_state, head_ref=name) if pr_state else None
+        pr_info = PRInfo(number=idx + 1, state=pr_state, head_ref=name, head_sha=f"{idx:040x}", base_ref=base_branch, merge_sha="a" * 40) if pr_state else None
         evidence[name] = BranchEvidence(
             is_ancestor=rng.random() < 0.25,
             is_squash_merged=rng.random() < 0.25,
@@ -115,3 +115,12 @@ def test_planner_safety_invariants_forall() -> None:
             )
             if not has_merge_proof:
                 assert include_closed and b.upstream_gone and ev.pr_info is not None and ev.pr_info.state == "CLOSED"
+
+
+def test_pr_name_alone_cannot_reap_new_commit_or_wrong_target() -> None:
+    branch = BranchRef(name="feat/reused", sha="b" * 40, upstream_gone=True)
+    for state in ("MERGED", "CLOSED"):
+        for head, base in (("a" * 40, "main"), (branch.sha, "develop")):
+            pr = PRInfo(number=1, state=state, head_ref=branch.name, head_sha=head, base_ref=base, merge_sha="c" * 40)
+            plan = build_reap_plan("main", [branch], {branch.name: BranchEvidence(pr_info=pr)}, (), include_closed=True)
+            assert not plan.to_delete and plan.to_keep

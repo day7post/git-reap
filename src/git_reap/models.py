@@ -41,6 +41,9 @@ class PRInfo:
     state: str  # "MERGED", "CLOSED", "OPEN"
     head_ref: str
     url: str = ""
+    head_sha: str = ""
+    base_ref: str = ""
+    merge_sha: str = ""
 
 
 @dataclass(frozen=True)

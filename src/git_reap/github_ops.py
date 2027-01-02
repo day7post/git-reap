@@ -51,6 +51,9 @@ def fetch_pr_states(
             number
             state
             headRefName
+            headRefOid
+            baseRefName
+            mergeCommit { oid }
             url
           }
         }
@@ -98,5 +101,8 @@ def fetch_pr_states(
                 state=str(node["state"]),
                 head_ref=head_ref,
                 url=str(node.get("url", "")),
+                head_sha=str(node.get("headRefOid") or ""),
+                base_ref=str(node.get("baseRefName") or ""),
+                merge_sha=str((node.get("mergeCommit") or {}).get("oid") or ""),
             )
     return pr_map
